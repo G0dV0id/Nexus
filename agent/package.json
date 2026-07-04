@@ -1,0 +1,16 @@
+{
+  "name": "nexus-agent",
+  "version": "0.0.1",
+  "description": "Headless background agent for Nexus seat management",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "node-machine-id": "^1.1.12"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
