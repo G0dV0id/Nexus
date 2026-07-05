@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Printer, Check } from "lucide-react";
+import { useState, useRef } from "react";
+import { Printer, Check, Download } from "lucide-react";
 import apiClient from "../api/client";
 
 interface CheckoutModalProps {
@@ -19,6 +19,7 @@ export default function CheckoutModal({
 }: CheckoutModalProps) {
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptError, setReceiptError] = useState("");
+  const downloadRef = useRef<HTMLAnchorElement>(null);
 
   if (!open) return null;
 
@@ -36,7 +37,12 @@ export default function CheckoutModal({
       });
       const blob = new Blob([res.data], { type: "application/pdf" });
       const url = window.URL.createObjectURL(blob);
-      window.open(url, "_blank");
+      // Trigger download via hidden anchor
+      if (downloadRef.current) {
+        downloadRef.current.href = url;
+        downloadRef.current.download = `receipt-session-${sessionId}.pdf`;
+        downloadRef.current.click();
+      }
     } catch {
       setReceiptError("Failed to download receipt");
     } finally {
@@ -56,24 +62,28 @@ export default function CheckoutModal({
         <div className="space-y-3 text-slate-300 mb-6">
           <div className="flex justify-between">
             <span className="text-slate-400">Duration</span>
-            <span className="font-mono text-white">{hours}h {minutes}m {seconds}s</span>
+            <span className="font-mono text-white">
+              {hours}h {minutes}m {seconds}s
+            </span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-slate-400">Total</span>
             <span className="text-3xl font-bold text-emerald-400">${costDollars}</span>
           </div>
         </div>
-        {receiptError && (
-          <p className="text-rose-400 text-sm mb-4">{receiptError}</p>
-        )}
+        {receiptError && <p className="text-rose-400 text-sm mb-4">{receiptError}</p>}
         <div className="flex gap-3">
           <button
             onClick={printReceipt}
             disabled={receiptLoading}
             className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-cyan-500 to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 rounded-xl text-white font-medium transition disabled:opacity-50"
           >
-            <Printer size={18} />
-            {receiptLoading ? "Loading…" : "Print Receipt"}
+            {receiptLoading ? (
+              <Download size={18} className="animate-pulse" />
+            ) : (
+              <Printer size={18} />
+            )}
+            {receiptLoading ? "Downloading..." : "Print Receipt"}
           </button>
           <button
             onClick={onClose}
@@ -82,6 +92,8 @@ export default function CheckoutModal({
             Done
           </button>
         </div>
+        {/* Hidden anchor for download */}
+        <a ref={downloadRef} className="hidden" />
       </div>
     </div>
   );

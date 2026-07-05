@@ -26,7 +26,11 @@ async def sleep_and_tick():
             .all()
         )
         for session in sessions:
-            elapsed = int((now - session.start_time).total_seconds()) - session.paused_seconds_total
+            # SQLite stores naive datetimes; handle tz mismatch
+            start_time = session.start_time
+            if start_time.tzinfo is None:
+                start_time = start_time.replace(tzinfo=timezone.utc)
+            elapsed = int((now - start_time).total_seconds()) - session.paused_seconds_total
             await manager.broadcast({
                 "type": "tick",
                 "session_id": session.id,

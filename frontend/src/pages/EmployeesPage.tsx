@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit, Trash2, X, Briefcase } from "lucide-react";
+import { Plus, Edit, Trash2, X, Briefcase, AlertCircle, Loader2 } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
 
@@ -18,6 +18,7 @@ export default function EmployeesPage() {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [deleting, setDeleting] = useState<Employee | null>(null);
   const [form, setForm] = useState({
     name: "",
     employee_id: "",
@@ -27,6 +28,7 @@ export default function EmployeesPage() {
     phone: "",
   });
   const [apiError, setApiError] = useState<string | null>(null);
+  const [changePin, setChangePin] = useState(false);
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["employees"],
@@ -55,13 +57,18 @@ export default function EmployeesPage() {
   });
 
   const update = useMutation({
-    mutationFn: () =>
-      apiClient.patch(`/employees/${editing?.id}`, {
+    mutationFn: () => {
+      const payload: any = {
         name: form.name,
         role: form.role,
         hourly_rate: form.hourly_rate * 100,
         phone: form.phone,
-      }),
+      };
+      if (changePin && form.pin) {
+        payload.pin = form.pin;
+      }
+      return apiClient.patch(`/employees/${editing?.id}`, payload);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
       setEditing(null);
@@ -76,9 +83,13 @@ export default function EmployeesPage() {
 
   const remove = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/employees/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employees"] });
+      setDeleting(null);
+    },
     onError: (err: any) => {
-      alert(err?.response?.data?.detail || "Failed to delete employee");
+      setDeleting(null);
+      setApiError(err?.response?.data?.detail || "Failed to delete employee");
     },
   });
 
@@ -91,6 +102,7 @@ export default function EmployeesPage() {
       hourly_rate: 15,
       phone: "",
     });
+    setChangePin(false);
   }
 
   function openEdit(emp: Employee) {
@@ -103,6 +115,7 @@ export default function EmployeesPage() {
       hourly_rate: emp.hourly_rate / 100,
       phone: emp.phone || "",
     });
+    setChangePin(false);
     setShowForm(true);
   }
 
@@ -122,14 +135,21 @@ export default function EmployeesPage() {
             onClick={() => {
               setEditing(null);
               resetForm();
+              setApiError(null);
               setShowForm(true);
             }}
             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 rounded-xl text-white font-medium transition-all duration-200 shadow-lg shadow-amber-500/20"
           >
-            <Plus size={18} />
-            Add Employee
+            <Plus size={18} /> Add Employee
           </button>
         </div>
+
+        {/* Inline API error */}
+        {apiError && (
+          <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm flex items-center gap-2">
+            <AlertCircle size={16} /> {apiError}
+          </div>
+        )}
 
         {/* Form Modal */}
         {showForm && (
@@ -147,11 +167,6 @@ export default function EmployeesPage() {
                 </button>
               </div>
               <div className="space-y-4">
-                {apiError && (
-                  <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm">
-                    {apiError}
-                  </div>
-                )}
                 <div>
                   <label className="block text-sm text-slate-400 mb-1">Name</label>
                   <input
@@ -171,7 +186,7 @@ export default function EmployeesPage() {
                       placeholder="e.g. EMP001"
                     />
                   </div>
-                  {!editing && (
+                  {(!editing || changePin) && (
                     <div>
                       <label className="block text-sm text-slate-400 mb-1">PIN</label>
                       <input
@@ -209,6 +224,18 @@ export default function EmployeesPage() {
                     />
                   </div>
                 </div>
+                {editing && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="changePin"
+                      checked={changePin}
+                      onChange={(e) => { setChangePin(e.target.checked); if (!e.target.checked) setForm({...form, pin: ''}); }}
+                      className="w-4 h-4 rounded bg-white/[0.05] border border-white/10 accent-amber-500"
+                    />
+                    <label htmlFor="changePin" className="text-sm text-slate-400 cursor-pointer select-none">Change PIN</label>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm text-slate-400 mb-1">Phone</label>
                   <input
@@ -221,8 +248,11 @@ export default function EmployeesPage() {
                 <button
                   onClick={() => (editing ? update.mutate() : create.mutate())}
                   disabled={create.isPending || update.isPending}
-                  className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 rounded-xl text-white font-medium transition disabled:opacity-50"
+                  className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 rounded-xl text-white font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
+                  {create.isPending || update.isPending ? (
+                    <Loader2 size={18} className="animate-spin" />
+                  ) : null}
                   {editing ? "Update Employee" : "Create Employee"}
                 </button>
               </div>
@@ -230,8 +260,36 @@ export default function EmployeesPage() {
           </div>
         )}
 
+        {/* Delete Confirmation */}
+        {deleting && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="glass-card p-6 w-full max-w-sm">
+              <h3 className="text-lg font-bold text-white mb-2">Delete Employee</h3>
+              <p className="text-slate-400 text-sm mb-6">
+                Are you sure you want to delete <strong>{deleting.name}</strong>? This cannot be undone.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setDeleting(null)}
+                  className="flex-1 py-3 bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => remove.mutate(deleting.id)}
+                  disabled={remove.isPending}
+                  className="flex-1 py-3 bg-rose-500 hover:bg-rose-400 rounded-xl text-white font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {remove.isPending ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />}
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Employee Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="z-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {employees.map((emp) => (
             <div key={emp.id} className="glass-card p-5 relative group hover:scale-[1.01] transition-all duration-200">
               <div className="flex items-start justify-between mb-3">
@@ -246,7 +304,7 @@ export default function EmployeesPage() {
                     <Edit size={14} className="text-slate-400" />
                   </button>
                   <button
-                    onClick={() => remove.mutate(emp.id)}
+                    onClick={() => setDeleting(emp)}
                     className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-rose-500/10 transition opacity-0 group-hover:opacity-100"
                   >
                     <Trash2 size={14} className="text-rose-400" />
@@ -260,8 +318,8 @@ export default function EmployeesPage() {
                   emp.role === "admin"
                     ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                     : emp.role === "manager"
-                      ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
-                      : "bg-slate-500/10 text-slate-400 border border-slate-500/20"
+                    ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
+                    : "bg-slate-500/10 text-slate-400 border border-slate-500/20"
                 }`}>
                   {emp.role}
                 </span>

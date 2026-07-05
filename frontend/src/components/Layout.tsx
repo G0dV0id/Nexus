@@ -105,7 +105,7 @@ export default function Layout({ children }: LayoutProps) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative tooltip-trigger
                     ${active
                       ? "bg-gradient-to-r from-amber-500/10 to-cyan-500/10 text-amber-300 border border-amber-500/15"
                       : "hover:bg-white/5 hover:text-white border border-transparent"
@@ -130,7 +130,8 @@ export default function Layout({ children }: LayoutProps) {
 
           {/* User section */}
           <div className="p-3 border-t border-white/[0.06]">
-            <div className={`flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 transition cursor-pointer`}
+            <button
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 transition text-left`}
               onClick={() => { logout(); navigate("/login"); }}
             >
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-rose-500/20 flex items-center justify-center flex-shrink-0">
@@ -142,7 +143,12 @@ export default function Layout({ children }: LayoutProps) {
                   <div className="text-xs text-slate-500 capitalize">{user?.role}</div>
                 </div>
               )}
-            </div>
+              {collapsed && (
+                <div className="absolute left-full ml-2 px-2 py-1 bg-[#1A1F35] text-white text-xs rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition pointer-events-none z-50 border border-white/10 shadow-lg sidebar-tooltip">
+                  Logout ({user?.role})
+                </div>
+              )}
+            </button>
           </div>
         </div>
       </aside>

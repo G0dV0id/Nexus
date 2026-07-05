@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ShoppingBag, Plus, Check } from "lucide-react";
+import { ShoppingBag, Plus, Check, Trash2, Loader2, AlertCircle } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
 
@@ -20,23 +20,79 @@ interface Order {
   payment_mode: string;
 }
 
+interface Customer {
+  id: number;
+  name: string;
+}
+
 interface FieldErrors {
-  name?: string;
-  price?: string;
   customerId?: string;
-  qty?: string;
+  items?: string;
+}
+
+function OrderItemForm({
+  item,
+  onChange,
+  onRemove,
+  canRemove,
+}: {
+  item: FnbOrderItem;
+  onChange: (item: FnbOrderItem) => void;
+  onRemove: () => void;
+  canRemove: boolean;
+}) {
+  return (
+    <div className="flex gap-2 items-start">
+      <div className="flex-1">
+        <input
+          value={item.name}
+          onChange={(e) => onChange({ ...item, name: e.target.value })}
+          placeholder="Item name *"
+          className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500"
+        />
+      </div>
+      <div className="w-20">
+        <input
+          type="number"
+          min={1}
+          value={item.quantity}
+          onChange={(e) => onChange({ ...item, quantity: Number(e.target.value) })}
+          placeholder="Qty"
+          className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-white text-center"
+        />
+      </div>
+      <div className="w-32">
+        <input
+          type="number"
+          min={0}
+          step="0.01"
+          value={item.unit_price}
+          onChange={(e) => onChange({ ...item, unit_price: Number(e.target.value) })}
+          placeholder="Price"
+          className="w-full p-3 rounded-xl bg-white/[0.05] border border-white/10 text-white text-center"
+        />
+      </div>
+      <button
+        onClick={onRemove}
+        disabled={!canRemove}
+        className="mt-1.5 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-rose-500/10 transition disabled:opacity-30 text-rose-400"
+        title={canRemove ? "Remove item" : "Cannot remove last item"}
+      >
+        <Trash2 size={14} />
+      </button>
+    </div>
+  );
 }
 
 export default function FnbOrdersPage() {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState("");
-  const [qty, setQty] = useState<number>(1);
-  const [price, setPrice] = useState<number>(0);
+  const [items, setItems] = useState<FnbOrderItem[]>([{ name: "", quantity: 1, unit_price: 0 }]);
   const [customerId, setCustomerId] = useState("");
   const [seatId, setSeatId] = useState("");
   const [payMode, setPayMode] = useState("cash");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   const { data: orders = [] } = useQuery<Order[]>({
@@ -44,35 +100,33 @@ export default function FnbOrdersPage() {
     queryFn: () => apiClient.get("/fnb-orders").then((r) => r.data),
   });
 
+  const { data: customers = [] } = useQuery<Customer[]>({
+    queryKey: ["customers"],
+    queryFn: () => apiClient.get("/customers").then((r) => r.data),
+  });
+
+  const total = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+
   const validate = (): boolean => {
     const next: FieldErrors = {};
-    if (!name.trim()) {
-      next.name = "Item name is required";
-    } else if (name.trim().length < 2) {
-      next.name = "Item name must be at least 2 characters";
+    if (!customerId || Number.isNaN(Number(customerId)) || Number(customerId) <= 0) {
+      next.customerId = "Please select a customer";
     }
-
-    if (!customerId.trim()) {
-      next.customerId = "Customer ID is required";
-    } else if (Number.isNaN(Number(customerId)) || Number(customerId) <= 0) {
-      next.customerId = "Enter a valid customer ID";
+    const validItems = items.filter((i) => i.name.trim() && i.quantity > 0);
+    if (validItems.length === 0) {
+      next.items = "Add at least one item with a name and quantity";
     }
-
-    if (qty <= 0) next.qty = "Quantity must be at least 1";
-    if (price < 0) next.price = "Price cannot be negative";
-
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
   const reset = () => {
-    setName("");
-    setQty(1);
-    setPrice(0);
+    setItems([{ name: "", quantity: 1, unit_price: 0 }]);
     setCustomerId("");
     setSeatId("");
     setPayMode("cash");
     setErrors({});
+    setApiError(null);
   };
 
   const create = useMutation({
@@ -80,7 +134,9 @@ export default function FnbOrdersPage() {
       apiClient.post("/fnb-orders", {
         customer_id: Number(customerId),
         seat_id: seatId ? Number(seatId) : null,
-        items: [{ name: name.trim(), quantity: qty, unit_price: price }],
+        items: items
+          .filter((i) => i.name.trim() && i.quantity > 0)
+          .map((i) => ({ name: i.name.trim(), quantity: i.quantity, unit_price: i.unit_price })),
         payment_mode: payMode,
       }),
     onSuccess: () => {
@@ -91,14 +147,30 @@ export default function FnbOrdersPage() {
       reset();
     },
     onError: (err: any) => {
-      alert(err?.response?.data?.detail || "Failed to create order");
+      setApiError(err?.response?.data?.detail || "Failed to create order");
     },
   });
 
   const handleSubmit = () => {
-    if (validate()) {
-      create.mutate();
-    }
+    setApiError(null);
+    if (!validate()) return;
+    create.mutate();
+  };
+
+  const updateItem = (idx: number, newItem: FnbOrderItem) => {
+    setItems((prev) => {
+      const next = [...prev];
+      next[idx] = newItem;
+      return next;
+    });
+  };
+
+  const removeItem = (idx: number) => {
+    setItems((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const addItem = () => {
+    setItems((prev) => [...prev, { name: "", quantity: 1, unit_price: 0 }]);
   };
 
   return (
@@ -112,7 +184,10 @@ export default function FnbOrdersPage() {
             </h1>
             <p className="text-slate-400 text-sm mt-1">Manage food and beverage orders</p>
           </div>
-          <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-400 rounded-xl text-white font-medium transition">
+          <button
+            onClick={() => { setShowForm(true); reset(); }}
+            className="flex items-center gap-2 px-4 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-400 rounded-xl text-white font-medium transition"
+          >
             <Plus size={18} /> New Order
           </button>
         </div>
@@ -123,21 +198,35 @@ export default function FnbOrdersPage() {
           </div>
         )}
 
+        {apiError && (
+          <div className="mb-6 flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 p-4 text-rose-400 text-sm">
+            <AlertCircle size={16} /> {apiError}
+          </div>
+        )}
+
         {showForm && (
           <div className="glass-card p-6 mb-6">
             <h2 className="text-lg font-bold text-white mb-4">New F&amp;B Order</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
-                <input
-                  type="number"
+                <label className="block text-sm text-slate-400 mb-1.5">Customer *</label>
+                <select
                   value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  placeholder="Customer ID *"
-                  className={`w-full p-3 rounded-xl bg-white/[0.05] border ${errors.customerId ? "border-rose-500" : "border-white/10"} text-white`}
-                />
+                  onChange={(e) => {
+                    setCustomerId(e.target.value);
+                    setErrors((p) => { const n = { ...p }; delete n.customerId; return n; });
+                  }}
+                  className={`w-full p-3 rounded-xl bg-white/[0.05] border ${errors.customerId ? 'border-rose-500' : 'border-white/10'} text-white`}
+                >
+                  <option value="" className="bg-[#13182B]">-- Select customer --</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-[#13182B]">{c.name}</option>
+                  ))}
+                </select>
                 {errors.customerId && <p className="text-rose-400 text-xs mt-1">{errors.customerId}</p>}
               </div>
               <div>
+                <label className="block text-sm text-slate-400 mb-1.5">Seat (optional)</label>
                 <input
                   type="number"
                   value={seatId}
@@ -147,53 +236,55 @@ export default function FnbOrdersPage() {
                 />
               </div>
             </div>
-            <div className="flex gap-2 mb-4">
-              <div className="flex-1">
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Item name *"
-                  className={`w-full p-3 rounded-xl bg-white/[0.05] border ${errors.name ? "border-rose-500" : "border-white/10"} text-white`}
-                />
-                {errors.name && <p className="text-rose-400 text-xs mt-1">{errors.name}</p>}
+
+            {/* Items */}
+            <div className="mb-4">
+              <label className="block text-sm text-slate-400 mb-2">Items</label>
+              <div className="space-y-2">
+                {items.map((item, idx) => (
+                  <OrderItemForm
+                    key={idx}
+                    item={item}
+                    onChange={(newItem) => updateItem(idx, newItem)}
+                    onRemove={() => removeItem(idx)}
+                    canRemove={items.length > 1}
+                  />
+                ))}
               </div>
-              <div className="w-20">
-                <input
-                  type="number"
-                  min={1}
-                  value={qty}
-                  onChange={(e) => setQty(Number(e.target.value))}
-                  placeholder="Qty"
-                  className={`w-full p-3 rounded-xl bg-white/[0.05] border ${errors.qty ? "border-rose-500" : "border-white/10"} text-white text-center`}
-                />
-                {errors.qty && <p className="text-rose-400 text-xs mt-1">{errors.qty}</p>}
+              {errors.items && <p className="text-rose-400 text-xs mt-2">{errors.items}</p>}
+              <button
+                onClick={addItem}
+                className="mt-2 text-sm text-fuchsia-400 hover:text-fuchsia-300 transition flex items-center gap-1"
+              >
+                <Plus size={14} /> Add another item
+              </button>
+            </div>
+
+            <div className="flex items-center gap-4 mb-4">
+              <div>
+                <label className="block text-sm text-slate-400 mb-1.5">Payment</label>
+                <select
+                  value={payMode}
+                  onChange={(e) => setPayMode(e.target.value)}
+                  className="p-3 rounded-xl bg-white/[0.05] border border-white/10 text-white"
+                >
+                  <option value="cash" className="bg-[#13182B]">Cash</option>
+                  <option value="card" className="bg-[#13182B]">Card</option>
+                  <option value="membership" className="bg-[#13182B]">Membership</option>
+                </select>
               </div>
-              <div className="w-28">
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
-                  placeholder="Price"
-                  className={`w-full p-3 rounded-xl bg-white/[0.05] border ${errors.price ? "border-rose-500" : "border-white/10"} text-white text-center`}
-                />
-                {errors.price && <p className="text-rose-400 text-xs mt-1">{errors.price}</p>}
+              <div className="flex-1 text-right">
+                <label className="block text-sm text-slate-400 mb-1">Total</label>
+                <div className="text-2xl font-bold text-emerald-400">${total.toFixed(2)}</div>
               </div>
             </div>
-            <select
-              value={payMode}
-              onChange={(e) => setPayMode(e.target.value)}
-              className="mb-4 p-3 rounded-xl bg-white/[0.05] border border-white/10 text-white"
-            >
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-              <option value="membership">Membership</option>
-            </select>
-            <div className="text-xl font-bold text-emerald-400 mb-4">${(qty * price).toFixed(2)}</div>
+
             <div className="flex gap-3">
-              <button onClick={() => { setShowForm(false); reset(); }} className="flex-1 py-3 bg-white/5 hover:bg-white/10 rounded-xl text-slate-300">Cancel</button>
-              <button onClick={handleSubmit} disabled={create.isPending} className="flex-1 py-3 bg-fuchsia-500 hover:bg-fuchsia-400 rounded-xl text-white disabled:opacity-50">Place Order</button>
+              <button onClick={() => { setShowForm(false); reset(); }} className="flex-1 py-3 bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition">Cancel</button>
+              <button onClick={handleSubmit} disabled={create.isPending} className="flex-1 py-3 bg-fuchsia-500 hover:bg-fuchsia-400 rounded-xl text-white disabled:opacity-50 flex items-center justify-center gap-2">
+                {create.isPending ? <Loader2 size={18} className="animate-spin" /> : null}
+                Place Order
+              </button>
             </div>
           </div>
         )}
@@ -208,6 +299,16 @@ export default function FnbOrdersPage() {
               <div className="text-sm text-slate-400 mb-2">Customer: #{o.customer_id} {o.seat_id ? <span>- Seat #{o.seat_id}</span> : null}</div>
               <div className="text-sm text-slate-400 mb-3">Payment: {o.payment_mode}</div>
               <div className="text-2xl font-bold text-emerald-400">${o.total.toFixed(2)}</div>
+              {o.items && o.items.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-white/5 space-y-1">
+                  {o.items.map((item, i) => (
+                    <div key={i} className="flex justify-between text-sm text-slate-300">
+                      <span>{item.name} x{item.quantity}</span>
+                      <span className="text-slate-400">${(item.unit_price * item.quantity).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
           {orders.length === 0 && <div className="glass-card p-8 text-center text-slate-500 col-span-full">No orders yet.</div>}

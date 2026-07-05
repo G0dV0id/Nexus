@@ -16,6 +16,15 @@ function fmt(s: number) {
   return `${h}h ${m}m ${sec}s`;
 }
 
+function computeElapsed(session: Session): number {
+  if (!session?.start_time) return 0;
+  const start = new Date(session.start_time).getTime();
+  const now = Date.now();
+  if (!start) return 0;
+  const raw = Math.floor((now - start) / 1000);
+  return Math.max(0, raw - (session.paused_seconds_total || 0));
+}
+
 interface Customer { id: number; name: string; }
 
 export default function SeatDetailPage() {
@@ -38,7 +47,7 @@ export default function SeatDetailPage() {
     refetchInterval: seat?.status === "free" ? false : 3000,
   });
   const session = sessions?.find(s => s.status !== "completed");
-  const el = session ? timers[session.seat_id] ?? 0 : 0;
+  const el = session ? (timers[session.seat_id] ?? computeElapsed(session)) : 0;
 
   const { data: customers } = useQuery<Customer[]>({
     queryKey: ["customers"],
@@ -63,7 +72,18 @@ export default function SeatDetailPage() {
   const closePicker = () => { setShowCustomerPicker(false); setSelectedCustomerId(""); setError(null); };
   const handleStart = () => { if (!selectedCustomerId) { setError("Please select a customer"); return; } start.mutate(Number(selectedCustomerId)); };
 
-  if (!seat) return <Layout><div className="p-8 text-slate-400">Loading...</div></Layout>;
+  if (!seat) return (
+    <Layout>
+      <div className="p-8 max-w-4xl mx-auto">
+        <div className="glass-card p-8 animate-pulse">
+          <div className="h-8 w-48 bg-white/5 rounded mb-4" />
+          <div className="h-10 w-32 bg-white/5 rounded-full mb-8" />
+          <div className="h-32 bg-white/5 rounded-xl mb-6" />
+          <div className="h-24 bg-white/5 rounded-xl" />
+        </div>
+      </div>
+    </Layout>
+  );
 
   const statusConfig: Record<string, { label: string; badgeClass: string; dotClass: string }> = {
     free: { label: "Free", badgeClass: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20", dotClass: "bg-emerald-500" },

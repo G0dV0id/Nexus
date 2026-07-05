@@ -36,6 +36,14 @@ export default function HistoryPage() {
         </div>
 
         {/* Stats + Filters */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Session History</h3>
+            <span className="text-xs text-slate-500 px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/5">
+              {from || to ? `${from ? new Date(from).toLocaleDateString() : 'All'} – ${to ? new Date(to).toLocaleDateString() : 'All'}` : 'All Time'}
+            </span>
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           <div className="glass-card p-5 flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">

@@ -170,7 +170,18 @@
   animation: fadeIn 0.3s ease-out forwards;
 }
 
-/* Currency amount display */
+/* Tooltip for collapsed sidebar */
+.sidebar-tooltip {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease;
+}
+
+.group:hover .sidebar-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
 .currency-display {
   @apply font-mono text-emerald-400;
 }

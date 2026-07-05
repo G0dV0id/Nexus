@@ -6,6 +6,16 @@ interface SeatCardProps {
   timer?: number;
 }
 
+function fmtTimer(s: number): string {
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}h ${mins}m ${secs}s`;
+  }
+  return `${mins}m ${secs}s`;
+}
+
 export default function SeatCard({ seat, timer }: SeatCardProps) {
   const nav = useNavigate();
 
@@ -22,8 +32,8 @@ export default function SeatCard({ seat, timer }: SeatCardProps) {
     >
       <h3 className="font-bold text-white text-lg">{seat.name}</h3>
       <span className="text-sm text-white/80 capitalize">{seat.status}</span>
-      {timer != null && (seat.status === "occupied" || seat.status === "paused") && (
-        <div className="text-xs text-white/80 mt-1 font-mono">{Math.floor(timer / 60)}m {timer % 60}s</div>
+      {timer != null && timer > 0 && (seat.status === "occupied" || seat.status === "paused") && (
+        <div className="text-xs text-white/80 mt-1 font-mono">{fmtTimer(timer)}</div>
       )}
     </div>
   );

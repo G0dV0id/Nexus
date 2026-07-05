@@ -16,24 +16,23 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const token = sessionStorage.getItem("token");
-    const role = sessionStorage.getItem("role");
+    const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
     return token && role ? { token, role } : null;
   });
 
   const login = useCallback(async (username: string, pin: string) => {
     const res = await apiClient.post("/auth/login", { username, pin });
     const data = res.data as { token: string; role: string };
-    sessionStorage.setItem("token", data.token);
-    sessionStorage.setItem("role", data.role);
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("role", data.role);
     setUser({ token: data.token, role: data.role });
   }, []);
 
   const logout = useCallback(() => {
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("role");
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
     setUser(null);
-    window.location.href = "/login";
   }, []);
 
   return (
