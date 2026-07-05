@@ -10,9 +10,9 @@ export default function SeatCard({ seat, timer }: SeatCardProps) {
   const nav = useNavigate();
 
   const statusColors: Record<string, string> = {
-    free: "bg-green-500 border-green-400",
-    occupied: "bg-red-500 border-red-400",
-    paused: "bg-yellow-400 border-yellow-300",
+    free: "bg-emerald-500 border-emerald-400",
+    occupied: "bg-rose-500 border-rose-400",
+    paused: "bg-amber-400 border-amber-300",
   };
 
   return (

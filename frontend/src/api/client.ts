@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 
 const client = axios.create({
   // In production the frontend is served from the same origin, so a relative
@@ -16,5 +16,19 @@ client.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Global response interceptor - handle 401 Unauthorized
+client.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid - clear auth and redirect to login
+      sessionStorage.removeItem("token");
+      sessionStorage.removeItem("role");
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  }
+);
 
 export default client;

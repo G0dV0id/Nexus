@@ -35,6 +35,11 @@ def clock_in(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+    # Validate employee exists
+    employee = db.query(Employee).filter(Employee.id == data.employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
     # Check if there's an open shift
     open_shift = db.query(Shift).filter(
         Shift.employee_id == data.employee_id,
@@ -56,6 +61,11 @@ def clock_out(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+    # Validate employee exists before clocking out
+    employee = db.query(Employee).filter(Employee.id == data.employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
     shift = db.query(Shift).filter(
         Shift.employee_id == data.employee_id,
         Shift.clock_out.is_(None),

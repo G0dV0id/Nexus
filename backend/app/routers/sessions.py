@@ -96,7 +96,7 @@ def pause_session(
     db.commit()
     db.refresh(session)
     manager.broadcast_later({"type": "seat_update", "seat_id": seat.id, "status": str(seat.status)})
-    logger.info("Session session_pausend: id=%s seat_id=%s", session.id, seat.id)
+    logger.info("Session paused: id=%s seat_id=%s", session.id, seat.id)
     return session
 
 
@@ -127,7 +127,7 @@ def resume_session(
     db.commit()
     db.refresh(session)
     manager.broadcast_later({"type": "seat_update", "seat_id": seat.id, "status": str(seat.status)})
-    logger.info("Session session_resumed: id=%s seat_id=%s", session.id, seat.id)
+    logger.info("Session resumed: id=%s seat_id=%s", session.id, seat.id)
     return session
 
 

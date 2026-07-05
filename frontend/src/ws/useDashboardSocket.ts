@@ -12,7 +12,9 @@ export function useDashboardSocket() {
 
   useEffect(() => {
     function connect() {
-      const ws = new WebSocket("ws://localhost:8000/ws");
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const host = import.meta.env.DEV ? "localhost:8000" : window.location.host;
+      const ws = new WebSocket(`${protocol}//${host}/ws`);
       ws.onopen = () => setConnected(true);
       ws.onclose = () => {
         setConnected(false);

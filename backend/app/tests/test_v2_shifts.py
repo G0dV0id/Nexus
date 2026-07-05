@@ -69,7 +69,16 @@ class TestShiftEndpoints:
         """Cannot clock out if not clocked in."""
         client, db = seeded_client
         headers = {"Authorization": f"Bearer {admin_token}"}
-        r = client.post("/api/shifts/clock-out", json={"employee_id": 999}, headers=headers)
+        # Create an employee first so validation passes
+        client.post("/api/employees", json={
+            "name": "ClockOutTest",
+            "employee_id": "CLOCKOUT001",
+            "pin": "1234",
+        }, headers=headers)
+        # Get the employee ID
+        r = client.get("/api/employees", headers=headers)
+        employee_id = r.json()[-1]["id"]
+        r = client.post("/api/shifts/clock-out", json={"employee_id": employee_id}, headers=headers)
         assert r.status_code == 400
 
     def test_list_shifts(self, seeded_client, admin_token):
