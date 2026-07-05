@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Edit, Trash2, X, Briefcase, AlertCircle, Loader2 } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface Employee {
   id: number;
@@ -15,6 +17,7 @@ interface Employee {
 }
 
 export default function EmployeesPage() {
+  usePageTitle("Employees");
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -29,6 +32,8 @@ export default function EmployeesPage() {
   });
   const [apiError, setApiError] = useState<string | null>(null);
   const [changePin, setChangePin] = useState(false);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["employees"],
@@ -290,7 +295,7 @@ export default function EmployeesPage() {
 
         {/* Employee Grid */}
         <div className="z-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {employees.map((emp) => (
+          {employees.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((emp) => (
             <div key={emp.id} className="glass-card p-5 relative group hover:scale-[1.01] transition-all duration-200">
               <div className="flex items-start justify-between mb-3">
                 <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-500/15 flex items-center justify-center">
@@ -328,6 +333,12 @@ export default function EmployeesPage() {
             </div>
           ))}
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={employees.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { Home, AlertTriangle } from "lucide-react";
 
 export default function NotFoundPage() {
+  usePageTitle("Not Found");
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#0B0E17] text-white">
       <div className="text-center">

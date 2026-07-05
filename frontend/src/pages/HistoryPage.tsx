@@ -4,10 +4,15 @@ import { Clock, TrendingUp, Calendar } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
 import type { Session } from "../types/session";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 export default function HistoryPage() {
+  usePageTitle("Session History");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: sessions } = useQuery<Session[]>({
     queryKey: ["history", from, to],
@@ -93,7 +98,7 @@ export default function HistoryPage() {
 
         {/* Sessions */}
         <div className="space-y-3">
-          {sessions?.map((s) => (
+          {(sessions || []).slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((s) => (
             <div key={s.id} className="glass-card p-5 flex items-center justify-between hover:bg-white/[0.03] transition">
               <div>
                 <div className="font-bold text-white">Seat #{s.seat_id}</div>
@@ -114,6 +119,12 @@ export default function HistoryPage() {
             </div>
           )}
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={(sessions || []).length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

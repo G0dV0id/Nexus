@@ -22,7 +22,7 @@ async def sleep_and_tick():
         now = datetime.now(timezone.utc)
         sessions = (
             db.query(SessionModel)
-            .filter(SessionModel.status == SessionStatus.active)
+            .filter(SessionModel.status.in_([SessionStatus.active, SessionStatus.paused]))
             .all()
         )
         for session in sessions:

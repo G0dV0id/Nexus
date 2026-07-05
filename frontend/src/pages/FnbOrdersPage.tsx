@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShoppingBag, Plus, Check, Trash2, Loader2, AlertCircle } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface FnbOrderItem {
   name: string;
@@ -85,6 +87,7 @@ function OrderItemForm({
 }
 
 export default function FnbOrdersPage() {
+  usePageTitle("F&B Orders");
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [items, setItems] = useState<FnbOrderItem[]>([{ name: "", quantity: 1, unit_price: 0 }]);
@@ -94,6 +97,8 @@ export default function FnbOrdersPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: orders = [] } = useQuery<Order[]>({
     queryKey: ["fnb-orders"],
@@ -290,7 +295,7 @@ export default function FnbOrdersPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {orders.map((o) => (
+          {orders.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((o) => (
             <div key={o.id} className="glass-card p-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-bold text-white">Order #{o.id}</h3>
@@ -313,6 +318,12 @@ export default function FnbOrdersPage() {
           ))}
           {orders.length === 0 && <div className="glass-card p-8 text-center text-slate-500 col-span-full">No orders yet.</div>}
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={orders.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

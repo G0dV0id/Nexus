@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tags, Plus, Edit, Trash2, X, Loader2, AlertCircle } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface SeatCategory {
   id: number;
@@ -13,6 +15,7 @@ interface SeatCategory {
 }
 
 export default function SeatCategoriesPage() {
+  usePageTitle("Categories");
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
@@ -23,6 +26,8 @@ export default function SeatCategoriesPage() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [editing, setEditing] = useState<SeatCategory | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: categories = [] } = useQuery<SeatCategory[]>({
     queryKey: ["seat-categories"],
@@ -215,7 +220,7 @@ export default function SeatCategoriesPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {categories.map((c) => (
+          {categories.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((c) => (
             <div key={c.id} className="glass-card p-5 relative group hover:scale-[1.01] transition-all duration-200">
               <div className="flex items-start justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/20 flex items-center justify-center">
@@ -242,6 +247,12 @@ export default function SeatCategoriesPage() {
             <div className="glass-card p-8 text-center text-slate-500 col-span-full">No categories yet.</div>
           )}
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={categories.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

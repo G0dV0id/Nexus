@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DollarSign, Plus, Edit, Trash2, X, Loader2, AlertCircle } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface PricingOverride {
   id: number;
@@ -21,6 +23,7 @@ interface FieldErrors {
 }
 
 export default function PricingOverridesPage() {
+  usePageTitle("Pricing");
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [seatId, setSeatId] = useState("");
@@ -32,6 +35,8 @@ export default function PricingOverridesPage() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [editing, setEditing] = useState<PricingOverride | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: overrides = [] } = useQuery<PricingOverride[]>({
     queryKey: ["pricing-overrides"],
@@ -228,7 +233,7 @@ export default function PricingOverridesPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {overrides.map((o) => (
+          {overrides.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((o) => (
             <div key={o.id} className={`glass-card p-5 relative group hover:scale-[1.01] transition-all duration-200 ${isActive(o) ? "border-l-4 border-amber-500" : ""}`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-bold text-white">Seat #{o.seat_id}</h3>
@@ -250,6 +255,12 @@ export default function PricingOverridesPage() {
             <div className="glass-card p-8 text-center text-slate-500 col-span-full">No pricing overrides yet.</div>
           )}
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={overrides.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

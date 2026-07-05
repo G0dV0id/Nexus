@@ -104,6 +104,7 @@ export default function Layout({ children }: LayoutProps) {
                 <Link
                   key={item.to}
                   to={item.to}
+                  title={collapsed ? item.label : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative tooltip-trigger
                     ${active

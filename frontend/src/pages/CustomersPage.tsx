@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface Customer {
   id: number;
@@ -51,6 +53,7 @@ function validatePhone(phone: string): boolean {
 }
 
 export default function CustomersPage() {
+  usePageTitle("Customers");
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -60,6 +63,8 @@ export default function CustomersPage() {
   const [loadingEdit, setLoadingEdit] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const {
     data: customers = [],
@@ -269,7 +274,7 @@ export default function CustomersPage() {
         {/* Customer List */}
         {!isLoading && !isError && (
           <div className="space-y-3">
-            {customers.map((c) => (
+            {customers.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((c) => (
               <div
                 key={c.id}
                 className="glass-card p-5 flex items-center justify-between hover:bg-white/[0.03] transition group"
@@ -347,6 +352,12 @@ export default function CustomersPage() {
             )}
           </div>
         )}
+        <Pagination
+          currentPage={page}
+          totalItems={customers.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

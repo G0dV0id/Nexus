@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { LogIn, AlertCircle } from "lucide-react";
 
 export default function LoginPage() {
+  usePageTitle("Login");
   const { login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");

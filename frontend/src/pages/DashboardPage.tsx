@@ -15,6 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { useDashboardSocket } from "../ws/useDashboardSocket";
 import SeatCard from "../components/SeatCard";
 import Layout from "../components/Layout";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface SeatElement {
   id: number;
@@ -85,6 +86,7 @@ function QuickAction({
 }
 
 export default function DashboardPage() {
+  usePageTitle("Dashboard");
   const { user } = useAuth();
   const { connected, timers } = useDashboardSocket();
 

@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Clock, Play, Square } from "lucide-react";
 import apiClient from "../api/client";
 import Layout from "../components/Layout";
+import Pagination from "../components/Pagination";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 interface Shift {
   id: number;
@@ -21,10 +23,13 @@ interface Employee {
 }
 
 export default function ShiftsPage() {
+  usePageTitle("Shifts");
   const qc = useQueryClient();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const ITEMS_PER_PAGE = 10;
 
   const { data: shifts = [] } = useQuery<Shift[]>({
     queryKey: ["shifts"],
@@ -212,7 +217,7 @@ export default function ShiftsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {shifts.map((shift) => {
+                {shifts.slice(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE).map((shift) => {
                   const emp = employeeMap.get(shift.employee_id);
                   return (
                     <tr
@@ -253,6 +258,12 @@ export default function ShiftsPage() {
             </table>
           </div>
         </div>
+        <Pagination
+          currentPage={page}
+          totalItems={shifts.length}
+          itemsPerPage={ITEMS_PER_PAGE}
+          onPageChange={setPage}
+        />
       </div>
     </Layout>
   );

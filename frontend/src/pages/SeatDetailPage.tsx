@@ -10,6 +10,7 @@ import CheckoutModal from "../components/CheckoutModal";
 import Layout from "../components/Layout";
 import type { Seat } from "../types/seat";
 import type { Session } from "../types/session";
+import { usePageTitle } from "../hooks/usePageTitle";
 
 function fmt(s: number) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -28,6 +29,7 @@ function computeElapsed(session: Session): number {
 interface Customer { id: number; name: string; }
 
 export default function SeatDetailPage() {
+  usePageTitle("Seat Detail");
   const seatId = Number(useParams().id);
   const nav = useNavigate();
   const qc = useQueryClient();
