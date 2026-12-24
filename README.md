@@ -1,153 +1,90 @@
 # Nexus
 
-> **The Operating System for Gaming Venues** — real-time seat management, billing, and remote PC control for gaming cafes.
+Nexus is a real-time management platform for gaming venues. It gives staff a live view of gaming seats and sessions, calculates session charges, and generates PDF receipts at checkout.
 
-![Status](https://img.shields.io/badge/status-in%20development-yellow)
-![Python](https://img.shields.io/badge/backend-FastAPI-009688)
-![React](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61DAFB)
-![License](https://img.shields.io/badge/license-MIT-blue)
+The project grew out of a practical question: what would it take to manage the day-to-day operation of a small gaming cafe with one coherent system, rather than a collection of spreadsheets and disconnected tools?
 
----
+## Current status
 
-## What is Nexus?
+The core venue-management workflow is working. The Electron desktop-agent integration is still in progress; remote PC control should be treated as experimental and is not a completed feature.
 
-Nexus is a LAN-based management platform for gaming cafes. A cashier or admin opens a single dashboard and sees every seat in the venue as a live tile — free, occupied, or paused — with a server-synced timer running on each active session. From that same dashboard, staff can start and stop sessions, calculate bills automatically, print receipts, and remotely lock, unlock, or restart the physical gaming PC tied to any seat.
+## What it does
 
-It's built to look and behave like software a real gaming cafe could deploy tomorrow — not a CRUD demo or a tutorial clone.
+- **Live seat dashboard:** view seats and their current availability.
+- **Session management:** start and stop customer sessions from the dashboard.
+- **Server-synchronised timers:** FastAPI WebSockets distribute session state and timer updates to connected dashboards.
+- **Per-minute billing:** calculate a session charge from its duration and configured rate.
+- **Customer records:** associate sessions with customer information and retain visit history.
+- **PDF receipts:** generate a receipt at checkout.
+- **Desktop-agent experiment:** an Electron agent connects to the backend and currently handles a limited set of workstation commands. This integration is not yet a finished remote-management feature.
 
-## Why this project exists
+## Why I built it
 
-Most student portfolio projects in this space default to an image captioning app or another thin wrapper around a pretrained model — easy to build, hard to differentiate. Nexus was chosen instead because it forces engineering breadth across five areas at once: full-stack web development, real-time systems, relational data modeling, billing/business logic, and a native desktop agent that bridges a web backend to physical hardware. That combination is the signal — it's meant to demonstrate the ability to ship a complete, coherent product, not just a feature.
+I wanted to learn how several parts of a product fit together under real operational constraints:
 
-## Demo
+- keeping browser views consistent when session state changes;
+- modelling seats, customers, and sessions in a relational database;
+- separating billing rules from UI code;
+- handling real-time updates with WebSockets;
+- generating useful business documents; and
+- exploring the boundary between a web service and a native desktop process.
 
-*Screenshots / architecture walkthrough / demo video go here once built.*
-
-| Seat Grid Dashboard | Active Session + Timer | Checkout & Receipt |
-|---|---|---|
-| `screenshot-1.png` | `screenshot-2.png` | `screenshot-3.png` |
-
----
-
-## Features
-
-| Feature | Description |
-|---|---|
-| 🔐 **Role-based Auth** | Admin and Cashier roles, JWT-authenticated |
-| 🪑 **Seat Management** | Visual seat grid with live active/inactive status |
-| ⏱️ **Live Session Timer** | Server-authoritative timer, synced to every dashboard via WebSocket |
-| 💳 **Automated Billing** | Per-minute rate calculation, computed automatically on checkout |
-| 👤 **Customer Records** | Phone number, visit history, total hours played |
-| 🧾 **PDF Receipts** | Printable invoice generated at checkout |
-| 📊 **Session History** | Past sessions, revenue, and duration stats |
-| 🖥️ **Remote PC Control** | Lock, unlock, and restart any gaming PC from the dashboard via a lightweight desktop agent |
-
----
-
-## Tech Stack
-
-### Frontend
-- **React** — dashboard UI
-- **Vite** — dev server / build tool
-- **TailwindCSS** — styling
-- **React Query** — API state management
-
-### Backend
-- **FastAPI** — REST API + WebSocket server
-- **SQLAlchemy** — ORM
-- **Alembic** — database migrations
-- **SQLite (WAL mode)** — local database, write-ahead logging enabled so dashboard reads don't block on session/billing writes
-
-### Real-Time Layer
-- **WebSockets** (native FastAPI) — seat status, live timers, dashboard sync
-
-### Desktop Agent
-- **Electron** — runs on each gaming PC; handles lock, unlock, and restart commands from the backend
-
-### Other
-- **fpdf2** — PDF receipt generation (pure Python, no system dependencies — important for a venue PC that may be running Windows)
-
----
+The main lesson so far is that the difficult part is not rendering a dashboard. It is keeping the underlying state and business rules consistent across the system.
 
 ## Architecture
 
-```
-                 React Dashboard
-                        │
-                REST + WebSocket
-                        │
-                  FastAPI Server
-                        │
-              SQLAlchemy + Alembic
-                        │
-              SQLite (WAL mode)
-                        │
-                 WebSocket Layer
-                        │
-        Electron Agents (authenticated)
-                        │
-            Gaming PCs / Workstations
+```text
+React dashboard
+   | REST API + WebSocket
+   v
+FastAPI application
+   | SQLAlchemy
+   v
+SQLite database
+
+Electron desktop agent
+   | WebSocket connection
+   v
+FastAPI application
 ```
 
-A single FastAPI process serves both REST and WebSocket traffic — no separate real-time service or message broker needed at this scale. Each Electron agent authenticates to the backend with a signed token issued at install time, so lock/unlock/restart commands can't be spoofed by anything else on the LAN.
+The backend serves both HTTP endpoints and WebSocket connections. SQLite is used for local, single-venue development; the project is not currently presented as a multi-venue or horizontally scaled deployment.
 
----
+## Technology
 
-## Database Schema
+| Area | Tools |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, React Query |
+| Backend | Python, FastAPI |
+| Persistence | SQLite, SQLAlchemy, Alembic |
+| Real-time communication | WebSockets |
+| Desktop integration (in progress) | Electron |
+| Receipts | fpdf2 |
+| End-to-end testing | Playwright |
 
-```
-Users
-├── id
-├── username
-├── pin_hash
-├── role
-└── created_at
+## Run locally
 
-Seats
-├── id
-├── name
-├── status
-├── ip_address
-└── created_at
+### Requirements
 
-Customers
-├── id
-├── name
-├── phone
-└── total_hours
-
-Sessions
-├── id
-├── seat_id      → Seats.id
-├── customer_id  → Customers.id
-├── start_time
-├── end_time
-├── duration
-├── cost
-└── status
-```
-
----
-
-## Getting Started
-
-### Prerequisites
 - Python 3.11+
 - Node.js 18+
-- A LAN with static IP reservations for each gaming PC
 
-### Backend setup
+### Backend
 
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+python -m venv .venv
+# Activate the environment:
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-### Frontend setup
+### Frontend
+
+In a separate terminal:
 
 ```bash
 cd frontend
@@ -155,43 +92,18 @@ npm install
 npm run dev
 ```
 
-### Electron agent setup
+### Desktop agent
 
-```bash
-cd agent
-npm install
-npm start
-```
+The Electron agent lives in `agent/`. Its connection configuration and command support are still being developed, so it should not be treated as a production-ready workstation client.
 
-> Each agent must be configured with the backend URL and its signed authentication token before it can receive lock/unlock/restart commands.
+## Known limitations and next work
 
----
-
-## Roadmap
-
-The MVP above covers the core operational loop. Planned expansion, in order:
-
-- **Phase 2** — Food & drink POS, inventory tracking, advanced billing
-- **Phase 3** — Membership system, wallets, loyalty programs, time packages
-- **Phase 4** — PC health monitoring, shift management, reservations, broadcast announcements
-- **Phase 5** — Tournament management, analytics dashboard, revenue reports
-- **Phase 6** — Online booking, SMS/WhatsApp integration, multi-location support, PostgreSQL migration
-
----
-
-## Design Decisions Worth Knowing
-
-- **SQLite + WAL, not Postgres (yet):** WAL mode lets dashboard reads proceed without blocking on session/billing writes, which covers a single-venue deployment comfortably. Postgres migration is scoped for Phase 6, once multi-location support is actually needed.
-- **Timer sync has no client-side prediction:** the server pushes the authoritative time every second; clients render the last known value and show a "reconnecting" state on drop, rather than guessing the time locally. Simpler and harder to desync.
-- **Billing rounds up to the next minute**, calculated as an isolated, unit-tested function — the one piece of logic in this codebase that has zero tolerance for ambiguity.
-- **Remote PC control uses a custom Electron agent**, not a smart-plug/hardware solution (the approach most commercial cafe software takes). It's the harder path, but it's also the differentiator.
-
----
+- Finish and harden the Electron agent integration, including configuration, authentication, and reliable connection handling.
+- Replace any development-only connection settings with deployment configuration.
+- Add and validate end-to-end test coverage for the main cashier workflows.
+- Add genuine screenshots or a short demo once the interface and flows are ready to show.
+- Revisit persistence and deployment architecture before attempting multi-venue operation.
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
-
-## Author
-
-Built by Shashwat as part of an ongoing exploration of full-stack, real-time, and systems-level engineering.
+Apache-2.0. See [LICENSE](LICENSE).
